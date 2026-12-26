@@ -88,6 +88,49 @@ const getAllPesanan = async (req, res) => {
   }
 };
 
+// GET /api/pesanan/:id
+const getPesananById = async (req, res) => {
+  try {
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ message: 'ID pesanan tidak valid' });
+    }
+
+    const pesanan = await Pesanan.findByPk(id, {
+      include: [
+        {
+          model: Pelanggan,
+          as: 'pelanggan',
+          attributes: ['id_pelanggan', 'nama', 'no_hp', 'alamat'],
+        },
+        {
+          model: DetailPesanan,
+          as: 'detail_pesanan',
+          include: [
+            {
+              model: Produk,
+              as: 'produk',
+              attributes: ['id_produk', 'nama', 'harga', 'minimal_order', 'status'],
+            },
+          ],
+        },
+      ],
+    });
+
+    if (!pesanan) {
+      return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
+    }
+
+    return res.status(200).json({
+      message: 'Berhasil mengambil detail pesanan',
+      data: pesanan,
+    });
+  } catch (error) {
+    console.error('Error getPesananById:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
 module.exports = {
   getAllPesanan,
 };
