@@ -392,4 +392,8 @@ const deletePesanan = async (req, res) => {
 
 module.exports = {
   getAllPesanan,
+  getPesananById,
+  createPesanan,
+  updatePesanan,
+  deletePesanan,
 };
