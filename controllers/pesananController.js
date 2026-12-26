@@ -131,6 +131,173 @@ const getPesananById = async (req, res) => {
   }
 };
 
+// POST /api/pesanan
+const createPesanan = async (req, res) => {
+  const { id_pelanggan, tanggal_target, catatan, detail_pesanan } = req.body || {};
+
+  const idPelanggan = parsePositiveInt(id_pelanggan);
+  if (!idPelanggan) {
+    return res.status(400).json({ message: 'Pelanggan wajib dipilih dan ID harus valid' });
+  }
+
+  if (!isValidDateString(tanggal_target)) {
+    return res.status(400).json({
+      message: 'Tanggal target selesai wajib diisi dengan format YYYY-MM-DD',
+    });
+  }
+
+  const today = getTodayWIB();
+  if (tanggal_target < today) {
+    return res.status(400).json({
+      message: `Tanggal target selesai tidak boleh sebelum hari ini (${today})`,
+    });
+  }
+
+  let catatanBersih = null;
+  if (catatan !== undefined && catatan !== null) {
+    if (typeof catatan !== 'string') {
+      return res.status(400).json({ message: 'Catatan harus berupa teks' });
+    }
+    catatanBersih = catatan.trim() || null;
+  }
+
+  if (!Array.isArray(detail_pesanan) || detail_pesanan.length === 0) {
+    return res.status(400).json({ message: 'Pesanan wajib memiliki minimal satu baris produk' });
+  }
+
+  const normalizedItems = [];
+  for (let i = 0; i < detail_pesanan.length; i += 1) {
+    const item = detail_pesanan[i] || {};
+    const idProduk = parsePositiveInt(item.id_produk);
+    const jumlah = parsePositiveInt(item.jumlah);
+
+    if (!idProduk) {
+      return res.status(400).json({ message: `Baris ${i + 1}: id_produk tidak valid` });
+    }
+    if (!jumlah) {
+      return res.status(400).json({ message: `Baris ${i + 1}: jumlah harus bilangan bulat positif` });
+    }
+
+    let pathGambar = null;
+    if (item.path_gambar_desain !== undefined && item.path_gambar_desain !== null) {
+      if (typeof item.path_gambar_desain !== 'string') {
+        return res.status(400).json({ message: `Baris ${i + 1}: path_gambar_desain harus berupa teks` });
+      }
+      const trimmedPath = item.path_gambar_desain.trim();
+      if (trimmedPath.length > 255) {
+        return res.status(400).json({
+          message: `Baris ${i + 1}: path_gambar_desain maksimal 255 karakter`,
+        });
+      }
+      pathGambar = trimmedPath || null;
+    }
+
+    normalizedItems.push({ id_produk: idProduk, jumlah, path_gambar_desain: pathGambar });
+  }
+
+  const t = await sequelize.transaction();
+  try {
+    const pelanggan = await Pelanggan.findByPk(idPelanggan, { transaction: t });
+    if (!pelanggan) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Pelanggan tidak ditemukan' });
+    }
+
+    let totalHarga = 0;
+    const detailSiapSimpan = [];
+
+    for (let i = 0; i < normalizedItems.length; i += 1) {
+      const item = normalizedItems[i];
+      const produk = await Produk.findByPk(item.id_produk, { transaction: t });
+
+      if (!produk) {
+        await t.rollback();
+        return res.status(404).json({
+          message: `Baris ${i + 1}: produk dengan ID ${item.id_produk} tidak ditemukan`,
+        });
+      }
+
+      if (produk.status !== 'Tersedia') {
+        await t.rollback();
+        return res.status(400).json({
+          message: `Produk "${produk.nama}" berstatus Tidak tersedia dan tidak dapat dipesan`,
+        });
+      }
+
+      if (item.jumlah < produk.minimal_order) {
+        await t.rollback();
+        return res.status(400).json({
+          message: `Jumlah pesanan untuk "${produk.nama}" minimal ${produk.minimal_order}`,
+        });
+      }
+
+      const hargaSatuan = Number(produk.harga);
+      const subtotal = Math.round(hargaSatuan * item.jumlah * 100) / 100;
+      totalHarga = Math.round((totalHarga + subtotal) * 100) / 100;
+
+      detailSiapSimpan.push({
+        id_produk: item.id_produk,
+        jumlah: item.jumlah,
+        harga_satuan: hargaSatuan,
+        subtotal,
+        path_gambar_desain: item.path_gambar_desain,
+      });
+    }
+
+    const pesananBaru = await Pesanan.create(
+      {
+        id_pelanggan: idPelanggan,
+        tanggal_pesan: today,
+        tanggal_target,
+        status: 'Diterima',
+        catatan: catatanBersih,
+        total_harga: totalHarga,
+      },
+      { transaction: t }
+    );
+
+    const rowsDenganId = detailSiapSimpan.map((row) => ({
+      ...row,
+      id_pesanan: pesananBaru.id_pesanan,
+    }));
+
+    await DetailPesanan.bulkCreate(rowsDenganId, { transaction: t });
+    await t.commit();
+
+    const pesananLengkap = await Pesanan.findByPk(pesananBaru.id_pesanan, {
+      include: [
+        {
+          model: Pelanggan,
+          as: 'pelanggan',
+          attributes: ['id_pelanggan', 'nama', 'no_hp', 'alamat'],
+        },
+        {
+          model: DetailPesanan,
+          as: 'detail_pesanan',
+          include: [
+            {
+              model: Produk,
+              as: 'produk',
+              attributes: ['id_produk', 'nama', 'harga', 'minimal_order', 'status'],
+            },
+          ],
+        },
+      ],
+    });
+
+    return res.status(201).json({
+      message: 'Pesanan berhasil dibuat',
+      data: pesananLengkap,
+    });
+  } catch (error) {
+    if (t && !t.finished) {
+      await t.rollback();
+    }
+    console.error('Error createPesanan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
 module.exports = {
   getAllPesanan,
 };
