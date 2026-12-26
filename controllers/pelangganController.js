@@ -62,3 +62,45 @@ const getPelangganById = async (req, res) => {
   }
 };
 
+// POST /api/pelanggan
+const createPelanggan = async (req, res) => {
+  try {
+    const { nama, no_hp, alamat } = req.body || {};
+
+    if (typeof nama !== 'string' || nama.trim() === '') {
+      return res.status(400).json({ message: 'Nama pelanggan wajib diisi' });
+    }
+    if (nama.trim().length > 100) {
+      return res.status(400).json({ message: 'Nama pelanggan maksimal 100 karakter' });
+    }
+
+    if (typeof no_hp !== 'string' || !NO_HP_REGEX.test(no_hp.trim())) {
+      return res.status(400).json({
+        message: 'Nomor HP wajib diisi dan harus berupa 10 sampai 15 digit angka',
+      });
+    }
+
+    let alamatBersih = null;
+    if (alamat !== undefined && alamat !== null) {
+      if (typeof alamat !== 'string') {
+        return res.status(400).json({ message: 'Alamat harus berupa teks' });
+      }
+      alamatBersih = alamat.trim() || null;
+    }
+
+    const pelangganBaru = await Pelanggan.create({
+      nama: nama.trim(),
+      no_hp: no_hp.trim(),
+      alamat: alamatBersih,
+    });
+
+    return res.status(201).json({
+      message: 'Pelanggan berhasil ditambahkan',
+      data: pelangganBaru,
+    });
+  } catch (error) {
+    console.error('Error createPelanggan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
