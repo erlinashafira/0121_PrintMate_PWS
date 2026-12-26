@@ -162,3 +162,33 @@ const updatePelanggan = async (req, res) => {
   }
 };
 
+// DELETE /api/pelanggan/:id
+const deletePelanggan = async (req, res) => {
+  try {
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ message: 'ID pelanggan tidak valid' });
+    }
+
+    const pelanggan = await Pelanggan.findByPk(id);
+    if (!pelanggan) {
+      return res.status(404).json({ message: 'Pelanggan tidak ditemukan' });
+    }
+
+    const jumlahPesanan = await Pesanan.count({ where: { id_pelanggan: id } });
+    if (jumlahPesanan > 0) {
+      return res.status(409).json({
+        message: 'Pelanggan tidak dapat dihapus karena masih memiliki pesanan',
+      });
+    }
+
+    await pelanggan.destroy();
+
+    return res.status(200).json({
+      message: 'Pelanggan berhasil dihapus',
+    });
+  } catch (error) {
+    console.error('Error deletePelanggan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
