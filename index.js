@@ -6,6 +6,7 @@ const authRoutes = require('./routes/authRoutes');
 const kategoriRoutes = require('./routes/kategoriRoutes');
 const bahanBakuRoutes = require('./routes/bahanBakuRoutes');
 const produkRoutes = require('./routes/produkRoutes');
+const pelangganRoutes = require('./routes/pelangganRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,6 +22,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/kategori', kategoriRoutes);
 app.use('/api/bahan-baku', bahanBakuRoutes);
 app.use('/api/produk', produkRoutes);
+app.use('/api/pelanggan', pelangganRoutes);
 
 // Handler 404
 app.use((req, res) => {
