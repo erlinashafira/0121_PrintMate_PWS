@@ -35,10 +35,6 @@ const getAllPelanggan = async (req, res) => {
   }
 };
 
-module.exports = {
-  getAllPelanggan,
-};
-
 // GET /api/pelanggan/:id
 const getPelangganById = async (req, res) => {
   try {
@@ -191,4 +187,12 @@ const deletePelanggan = async (req, res) => {
     console.error('Error deletePelanggan:', error);
     return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
   }
+};
+
+module.exports = {
+  getAllPelanggan,
+  getPelangganById,
+  createPelanggan,
+  updatePelanggan,
+  deletePelanggan,
 };
