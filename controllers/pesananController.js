@@ -359,6 +359,37 @@ const updatePesanan = async (req, res) => {
   }
 };
 
+// DELETE /api/pesanan/:id
+const deletePesanan = async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) {
+    return res.status(400).json({ message: 'ID pesanan tidak valid' });
+  }
+
+  const t = await sequelize.transaction();
+  try {
+    const pesanan = await Pesanan.findByPk(id, { transaction: t });
+    if (!pesanan) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
+    }
+
+    await DetailPesanan.destroy({ where: { id_pesanan: id }, transaction: t });
+    await pesanan.destroy({ transaction: t });
+    await t.commit();
+
+    return res.status(200).json({
+      message: 'Pesanan beserta seluruh detail produknya berhasil dihapus',
+    });
+  } catch (error) {
+    if (t && !t.finished) {
+      await t.rollback();
+    }
+    console.error('Error deletePesanan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
 module.exports = {
   getAllPesanan,
 };
