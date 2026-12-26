@@ -22,3 +22,72 @@ const isValidDateString = (value) => {
 
 const getTodayWIB = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+
+// GET /api/pesanan?search=nama&status=Diterima&tanggal_mulai=2026-12-01&tanggal_selesai=2026-12-31
+const getAllPesanan = async (req, res) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const { status, tanggal_mulai, tanggal_selesai } = req.query;
+
+    const wherePesanan = {};
+
+    if (status) {
+      if (!VALID_STATUS.includes(status)) {
+        return res.status(400).json({
+          message: `Status tidak valid. Pilihan: ${VALID_STATUS.join(', ')}`,
+        });
+      }
+      wherePesanan.status = status;
+    }
+
+    if (tanggal_mulai || tanggal_selesai) {
+      wherePesanan.tanggal_target = {};
+      if (tanggal_mulai) {
+        if (!isValidDateString(tanggal_mulai)) {
+          return res.status(400).json({ message: 'Format tanggal_mulai harus YYYY-MM-DD' });
+        }
+        wherePesanan.tanggal_target[Op.gte] = tanggal_mulai;
+      }
+      if (tanggal_selesai) {
+        if (!isValidDateString(tanggal_selesai)) {
+          return res.status(400).json({ message: 'Format tanggal_selesai harus YYYY-MM-DD' });
+        }
+        wherePesanan.tanggal_target[Op.lte] = tanggal_selesai;
+      }
+    }
+
+    const pelangganInclude = {
+      model: Pelanggan,
+      as: 'pelanggan',
+      attributes: ['id_pelanggan', 'nama', 'no_hp', 'alamat'],
+      ...(search
+        ? {
+            where: { nama: { [Op.iLike]: `%${search}%` } },
+            required: true,
+          }
+        : {}),
+    };
+
+    const data = await Pesanan.findAll({
+      where: wherePesanan,
+      include: [pelangganInclude],
+      order: [
+        ['tanggal_pesan', 'DESC'],
+        ['id_pesanan', 'DESC'],
+      ],
+    });
+
+    return res.status(200).json({
+      message: 'Berhasil mengambil data pesanan',
+      total: data.length,
+      data,
+    });
+  } catch (error) {
+    console.error('Error getAllPesanan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
+module.exports = {
+  getAllPesanan,
+};
