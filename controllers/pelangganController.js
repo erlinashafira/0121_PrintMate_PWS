@@ -104,3 +104,61 @@ const createPelanggan = async (req, res) => {
   }
 };
 
+// PUT /api/pelanggan/:id
+const updatePelanggan = async (req, res) => {
+  try {
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ message: 'ID pelanggan tidak valid' });
+    }
+
+    const pelanggan = await Pelanggan.findByPk(id);
+    if (!pelanggan) {
+      return res.status(404).json({ message: 'Pelanggan tidak ditemukan' });
+    }
+
+    const { nama, no_hp, alamat } = req.body || {};
+    const updateData = {};
+
+    if (nama !== undefined) {
+      if (typeof nama !== 'string' || nama.trim() === '') {
+        return res.status(400).json({ message: 'Nama pelanggan tidak boleh kosong' });
+      }
+      if (nama.trim().length > 100) {
+        return res.status(400).json({ message: 'Nama pelanggan maksimal 100 karakter' });
+      }
+      updateData.nama = nama.trim();
+    }
+
+    if (no_hp !== undefined) {
+      if (typeof no_hp !== 'string' || !NO_HP_REGEX.test(no_hp.trim())) {
+        return res.status(400).json({
+          message: 'Nomor HP harus berupa 10 sampai 15 digit angka',
+        });
+      }
+      updateData.no_hp = no_hp.trim();
+    }
+
+    if (alamat !== undefined) {
+      if (alamat !== null && typeof alamat !== 'string') {
+        return res.status(400).json({ message: 'Alamat harus berupa teks' });
+      }
+      updateData.alamat = alamat === null ? null : alamat.trim() || null;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ message: 'Tidak ada data yang diperbarui' });
+    }
+
+    await pelanggan.update(updateData);
+
+    return res.status(200).json({
+      message: 'Pelanggan berhasil diperbarui',
+      data: pelanggan,
+    });
+  } catch (error) {
+    console.error('Error updatePelanggan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
