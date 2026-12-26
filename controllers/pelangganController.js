@@ -39,3 +39,26 @@ module.exports = {
   getAllPelanggan,
 };
 
+// GET /api/pelanggan/:id
+const getPelangganById = async (req, res) => {
+  try {
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ message: 'ID pelanggan tidak valid' });
+    }
+
+    const pelanggan = await Pelanggan.findByPk(id);
+    if (!pelanggan) {
+      return res.status(404).json({ message: 'Pelanggan tidak ditemukan' });
+    }
+
+    return res.status(200).json({
+      message: 'Berhasil mengambil detail pelanggan',
+      data: pelanggan,
+    });
+  } catch (error) {
+    console.error('Error getPelangganById:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
