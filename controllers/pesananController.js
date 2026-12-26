@@ -298,6 +298,67 @@ const createPesanan = async (req, res) => {
   }
 };
 
+// PUT /api/pesanan/:id
+const updatePesanan = async (req, res) => {
+  try {
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      return res.status(400).json({ message: 'ID pesanan tidak valid' });
+    }
+
+    const pesanan = await Pesanan.findByPk(id);
+    if (!pesanan) {
+      return res.status(404).json({ message: 'Pesanan tidak ditemukan' });
+    }
+
+    const { tanggal_target, status, catatan } = req.body || {};
+    const updateData = {};
+
+    if (tanggal_target !== undefined) {
+      if (!isValidDateString(tanggal_target)) {
+        return res.status(400).json({ message: 'Format tanggal_target harus YYYY-MM-DD' });
+      }
+      const tanggalPesan = String(pesanan.tanggal_pesan).slice(0, 10);
+      if (tanggal_target < tanggalPesan) {
+        return res.status(400).json({
+          message: `Tanggal target selesai tidak boleh sebelum tanggal pesan (${tanggalPesan})`,
+        });
+      }
+      updateData.tanggal_target = tanggal_target;
+    }
+
+    if (status !== undefined) {
+      if (!VALID_STATUS.includes(status)) {
+        return res.status(400).json({
+          message: `Status tidak valid. Pilihan: ${VALID_STATUS.join(', ')}`,
+        });
+      }
+      updateData.status = status;
+    }
+
+    if (catatan !== undefined) {
+      if (catatan !== null && typeof catatan !== 'string') {
+        return res.status(400).json({ message: 'Catatan harus berupa teks' });
+      }
+      updateData.catatan = catatan === null ? null : catatan.trim() || null;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ message: 'Tidak ada data yang diperbarui' });
+    }
+
+    await pesanan.update(updateData);
+
+    return res.status(200).json({
+      message: 'Pesanan berhasil diperbarui',
+      data: pesanan,
+    });
+  } catch (error) {
+    console.error('Error updatePesanan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
 module.exports = {
   getAllPesanan,
 };
