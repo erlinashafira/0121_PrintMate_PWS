@@ -10,3 +10,32 @@ const parsePositiveInt = (value) => {
   const num = Number(value);
   return Number.isInteger(num) && num > 0 ? num : null;
 };
+
+// GET /api/pelanggan?search=nama
+const getAllPelanggan = async (req, res) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const whereClause = search
+      ? { nama: { [Op.iLike]: `%${search}%` } }
+      : {};
+
+    const data = await Pelanggan.findAll({
+      where: whereClause,
+      order: [['id_pelanggan', 'ASC']],
+    });
+
+    return res.status(200).json({
+      message: 'Berhasil mengambil data pelanggan',
+      total: data.length,
+      data,
+    });
+  } catch (error) {
+    console.error('Error getAllPelanggan:', error);
+    return res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+  }
+};
+
+module.exports = {
+  getAllPelanggan,
+};
+
