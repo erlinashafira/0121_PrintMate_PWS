@@ -122,12 +122,13 @@ const login = async (req, res) => {
     }
 
     const payload = { id_user: user.id_user, email: user.email, role: user.role };
-    const accessToken = jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, {
+    const accessToken = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: '15m',
     });
-    const refreshToken = jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET, {
+    const refreshToken = jwt.sign(payload, process.env.JWT_REFRESH_SECRET, {
       expiresIn: '7d',
     });
+
 
     await User.update(
       { refresh_token: refreshToken },
@@ -177,7 +178,7 @@ const refresh = async (req, res) => {
       });
     }
 
-    jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET, (err, decoded) => {
+      jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET, (err, decoded) => {
       if (err || decoded.id_user !== user.id_user) {
         return res.status(403).json({
           success: false,
@@ -187,9 +188,10 @@ const refresh = async (req, res) => {
 
       const newAccessToken = jwt.sign(
         { id_user: user.id_user, email: user.email, role: user.role },
-        process.env.ACCESS_TOKEN_SECRET,
+        process.env.JWT_SECRET,
         { expiresIn: '15m' }
       );
+
 
       return res.status(200).json({
         success: true,
